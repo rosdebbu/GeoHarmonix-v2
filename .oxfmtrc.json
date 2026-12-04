@@ -1,0 +1,10 @@
+{
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "*.md",
+    "**/next-env.d.ts",
+    "apps/workbench/public/two-eyes/*.json"
+  ],
+  "sortTailwindcss": true
+}
