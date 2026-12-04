@@ -57,3 +57,6 @@ node_modules/
 *.aiff
 *.srt
 *.vtt
+
+# Local AI agent skills, not part of the project
+.agents/
