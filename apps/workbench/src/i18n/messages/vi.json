@@ -1081,7 +1081,7 @@
     "overview": "Tổng quan",
     "places": "Địa phương",
     "sensor-lab": "Cảm biến",
-    "fire-spots": "Điểm cháy lặp",
+    "fire-spots": "Dự báo cháy",
     "live": "Trực tiếp"
   },
   "Places": {
@@ -1116,9 +1116,12 @@
     "headlineRegionTop": "{name} ({country}) dẫn đầu khu vực này với {count} phát hiện được tính trong {window}."
   },
   "Spots": {
-    "title": "Điểm cháy lặp",
-    "question": "Cháy có thể xảy ra lại ở đâu?",
+    "title": "Dự báo cháy tái diễn",
+    "question": "Cháy có thể xảy ra lại ở đâu? Xác suất từng điểm dựa trên 14 năm lịch sử vệ tinh.",
     "statePicker": "Chọn bang tại Ấn Độ",
+    "placePicker": "Chọn quốc gia trong khu vực này",
+    "notBuiltTitle": "Dự báo cháy cho {place} đang được xây dựng",
+    "notBuiltBody": "{region} đã có lịch sử vệ tinh, nhưng hiện mới lưu một cửa sổ 5 ngày mỗi năm. Dự báo cho mọi mùa cần dữ liệu vệ tinh cả năm của {place}. Ấn Độ (Punjab, Haryana, Maharashtra) đã sẵn sàng.",
     "districtLabel": "Quận/Huyện",
     "allDistricts": "Tất cả quận/huyện",
     "monthLabel": "Tháng",

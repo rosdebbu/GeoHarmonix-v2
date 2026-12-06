@@ -1055,7 +1055,7 @@
     "overview": "Overview",
     "places": "Places",
     "sensor-lab": "Sensor lab",
-    "fire-spots": "Fire spots",
+    "fire-spots": "Fire forecast",
     "live": "Live"
   },
   "Places": {
@@ -1090,9 +1090,12 @@
     "headlineRegionTop": "{name} ({country}) led this region with {count} counted detections in {window}."
   },
   "Spots": {
-    "title": "Fire spots",
-    "question": "Where can a fire happen again?",
+    "title": "Fire Return Forecast",
+    "question": "Where could fire happen again? Spot-by-spot odds from 14 years of satellite history.",
     "statePicker": "Choose an Indian state",
+    "placePicker": "Choose a country in this region",
+    "notBuiltTitle": "Fire forecast for {place} is being built",
+    "notBuiltBody": "{region} has satellite history, but only one 5-day window per year is saved so far. A forecast for every season needs the full-year satellite record for {place}. India (Punjab, Haryana, Maharashtra) is ready now.",
     "districtLabel": "District",
     "allDistricts": "All districts",
     "monthLabel": "Month",
