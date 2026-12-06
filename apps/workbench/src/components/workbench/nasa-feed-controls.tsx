@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, type ChangeEvent, type MouseEvent } from 'react';
+import { useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { REGION_DEFS } from '@/lib/workbench/regions';
 import type { RegionId } from '@/lib/calendar/types';
 import { SPEEDS, WINDOWS, type Detection, type Sensor } from './nasa-feed-helpers';
 
-type ViewMode = 'nasa' | 'globe' | 'map';
-type ScopeMode = 'region' | 'asia';
+const SEGMENT = 'border-line-strong inline-flex items-center gap-0.5 rounded-md border p-0.5';
+const segmentButton = (on: boolean) =>
+  `text-micro h-6 rounded-sm px-2 font-semibold ${on ? 'bg-seg text-ink' : 'text-ink-subtle hover:text-ink'}`;
 
 export function FeedControlsBar({
   region,
@@ -33,9 +34,9 @@ export function FeedControlsBar({
   onScrub,
 }: {
   region: RegionId;
-  view: ViewMode;
+  view: 'nasa' | 'globe' | 'map';
   hours: (typeof WINDOWS)[number];
-  scope: ScopeMode;
+  scope: 'region' | 'asia';
   speed: (typeof SPEEDS)[number];
   playing: boolean;
   cursor: number | null;
@@ -46,151 +47,164 @@ export function FeedControlsBar({
   count: number;
   capped: boolean;
   hover: { sensor: Sensor; d: Detection } | null;
-  onView: (view: ViewMode) => void;
-  onHours: (hours: (typeof WINDOWS)[number]) => void;
-  onScope: (scope: ScopeMode) => void;
-  onSpeed: (speed: (typeof SPEEDS)[number]) => void;
+  onView: (v: 'nasa' | 'globe' | 'map') => void;
+  onHours: (h: (typeof WINDOWS)[number]) => void;
+  onScope: (s: 'region' | 'asia') => void;
+  onSpeed: (sp: (typeof SPEEDS)[number]) => void;
   onTogglePlay: () => void;
   onLiveNow: () => void;
   onScrub: (value: number) => void;
 }) {
   const t = useTranslations('Feed');
-  const from = now - span;
 
+  const handleViewClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const v = event.currentTarget.dataset.view as 'nasa' | 'globe' | 'map' | undefined;
+      if (v) onView(v);
+    },
+    [onView],
+  );
   const handleHoursClick = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
-      const value = Number(event.currentTarget.dataset.hours) as (typeof WINDOWS)[number];
-      if (WINDOWS.includes(value)) onHours(value);
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const h = Number(event.currentTarget.dataset.hours) as (typeof WINDOWS)[number];
+      if (h) onHours(h);
     },
     [onHours],
   );
-
+  const handleScopeClick = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const sc = event.currentTarget.dataset.scope as 'region' | 'asia' | undefined;
+      if (sc) onScope(sc);
+    },
+    [onScope],
+  );
   const handleSpeedClick = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
-      const value = Number(event.currentTarget.dataset.speed) as (typeof SPEEDS)[number];
-      if (SPEEDS.includes(value)) onSpeed(value);
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      const sp = Number(event.currentTarget.dataset.speed) as (typeof SPEEDS)[number];
+      if (sp) onSpeed(sp);
     },
     [onSpeed],
   );
-
-  const handleRangeChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      onScrub(Number(event.target.value));
-    },
+  const handleScrub = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => onScrub(Number(event.target.value)),
     [onScrub],
   );
 
-  const viewOptions = [
-    { value: 'nasa', label: t('viewNasa') },
-    { value: 'globe', label: t('viewGlobe') },
-    { value: 'map', label: t('viewMap') },
-  ] as const;
-
-  const scopeOptions = [
-    { value: 'region', label: t('scopeRegion') },
-    { value: 'asia', label: t('scopeAsia') },
-  ] as const;
-
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <SegmentedControl
-            label={t('view')}
-            value={view}
-            options={viewOptions}
-            onChange={onView}
-          />
-          {region !== 'amazon' && view !== 'map' && (
-            <SegmentedControl
-              label={t('scope')}
-              value={scope}
-              options={scopeOptions}
-              onChange={onScope}
-            />
-          )}
-          <div
-            role="group"
-            aria-label={t('window')}
-            className="border-line-strong inline-flex gap-0.5 rounded-md border p-0.5"
-          >
-            {WINDOWS.map((h) => (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div role="group" aria-label={t('view')} className={SEGMENT}>
+          {(['nasa', 'globe', 'map'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={view === value}
+              data-view={value}
+              onClick={handleViewClick}
+              className={segmentButton(view === value)}
+            >
+              {t(value === 'nasa' ? 'viewNasa' : value === 'globe' ? 'viewGlobe' : 'viewMap')}
+            </button>
+          ))}
+        </div>
+        <div role="group" aria-label={t('window')} className={SEGMENT}>
+          {WINDOWS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={hours === value}
+              data-hours={value}
+              onClick={handleHoursClick}
+              className={`${segmentButton(hours === value)} font-mono`}
+            >
+              {value} h
+            </button>
+          ))}
+        </div>
+        <div role="group" aria-label={t('scope')} className={SEGMENT}>
+          {(['region', 'asia'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={scope === value}
+              data-scope={value}
+              onClick={handleScopeClick}
+              className={segmentButton(scope === value)}
+            >
+              {t(value === 'region' ? 'scopeRegion' : 'scopeAsia')}
+            </button>
+          ))}
+        </div>
+        {view === 'globe' && (
+          <div role="group" aria-label={t('speed')} className={SEGMENT}>
+            <span className="text-micro text-ink-subtle px-1.5">{t('speed')}</span>
+            {SPEEDS.map((value) => (
               <button
-                key={h}
+                key={value}
                 type="button"
-                data-hours={h}
-                aria-pressed={hours === h}
-                onClick={handleHoursClick}
-                className={`text-meta h-6 rounded-sm px-2 font-mono font-semibold ${
-                  hours === h ? 'bg-seg text-ink' : 'text-ink-subtle hover:text-ink'
-                }`}
+                aria-pressed={speed === value}
+                data-speed={value}
+                onClick={handleSpeedClick}
+                className={`${segmentButton(speed === value)} font-mono`}
               >
-                {h}h
+                {value}
+                {'\u00d7'}
               </button>
             ))}
           </div>
-          {view === 'globe' && (
-            <div
-              role="group"
-              aria-label={t('speed')}
-              className="border-line-strong inline-flex gap-0.5 rounded-md border p-0.5"
-            >
-              {SPEEDS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  data-speed={s}
-                  aria-pressed={speed === s}
-                  onClick={handleSpeedClick}
-                  className={`text-meta h-6 rounded-sm px-2 font-mono font-semibold ${
-                    speed === s ? 'bg-seg text-ink' : 'text-ink-subtle hover:text-ink'
-                  }`}
-                >
-                  {s}×
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-        <span className="text-micro text-ink-subtle font-mono tabular-nums">
-          {hover
-            ? `${hover.sensor.label} · ${hover.d.frp} MW · ${hover.d.lat.toFixed(2)}, ${hover.d.lon.toFixed(2)}`
-            : keyMissing
-              ? t('keyNotSet')
-              : `${t('inView', { count })}${capped ? ' +' : ''}`}
-        </span>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onTogglePlay}
-          className="border-line-strong text-micro text-ink hover:bg-chip h-6 rounded-md border px-2 font-mono font-semibold"
-        >
-          {playing ? t('stop') : t('replay')}
-        </button>
-        <input
-          type="range"
-          aria-label={t('scrub')}
-          min={from}
-          max={now}
-          value={upTo}
-          onChange={handleRangeChange}
-          className="accent-fire min-w-32 flex-1"
-        />
-        {cursor !== null && (
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <a
+            href={
+              scope === 'asia'
+                ? 'https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@96.0,17.8,4.1z'
+                : `https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@${REGION_DEFS[region].anchor[0]},${REGION_DEFS[region].anchor[1]},5.5z`
+            }
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border-line-strong text-micro text-ink-muted hover:bg-chip hover:text-ink rounded-md border px-2.5 py-1"
+          >
+            {t('openFirms')} {'\u2197'}
+          </a>
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            className="border-line-strong text-micro text-ink-muted hover:bg-chip hover:text-ink rounded-md border px-2.5 py-1"
+          >
+            {playing ? t('stop') : t('replay')}
+          </button>
           <button
             type="button"
             onClick={onLiveNow}
-            className="border-line-strong text-micro text-ink hover:bg-chip h-6 rounded-md border px-2 font-mono"
+            aria-pressed={cursor === null}
+            className={`text-micro rounded-md border px-2 py-1 font-mono ${cursor === null ? 'border-cyan text-ink' : 'border-line-strong text-ink-muted'}`}
           >
             {t('liveNow')}
           </button>
-        )}
-        <span className="text-micro text-ink-subtle font-mono tabular-nums">
-          {new Date(upTo).toISOString().slice(11, 16)} UTC
+        </div>
+      </div>
+      <input
+        type="range"
+        aria-label={t('scrub')}
+        min={now - span}
+        max={now}
+        step={60_000}
+        value={cursor ?? now}
+        onChange={handleScrub}
+        className="w-full"
+      />
+      <div className="text-micro text-ink-subtle flex flex-wrap justify-between gap-x-3 gap-y-0.5 font-mono">
+        <span>
+          {keyMissing
+            ? t('keyNotSet')
+            : `${t('inView', { count })}${capped ? '+' : ''} \u00b7 ${new Date(upTo).toISOString().slice(5, 16).replace('T', ' ')} UTC`}
+        </span>
+        <span className="min-w-0 truncate">
+          {hover
+            ? `${hover.sensor.label} \u00b7 ${hover.d.lat.toFixed(3)}, ${hover.d.lon.toFixed(3)} \u00b7 ${hover.d.frp} MW`
+            : t('hoverHint')}
         </span>
       </div>
-    </div>
+    </>
   );
 }

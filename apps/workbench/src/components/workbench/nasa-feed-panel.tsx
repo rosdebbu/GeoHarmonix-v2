@@ -99,9 +99,9 @@ export function NasaFeedPanel({ region }: { region: RegionId }) {
   );
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     const kick = () => {
-      if (!active) return;
+      if (controller.signal.aborted) return;
       setFeed(null);
       setHover(null);
       setCursor(null);
@@ -113,7 +113,7 @@ export function NasaFeedPanel({ region }: { region: RegionId }) {
     const initial = window.setTimeout(kick, 0);
     const poll = window.setInterval(kick, REFRESH_MS);
     return () => {
-      active = false;
+      controller.abort();
       window.clearTimeout(initial);
       window.clearInterval(poll);
     };
@@ -259,10 +259,16 @@ export function NasaFeedPanel({ region }: { region: RegionId }) {
       capped: rows.some((r) => r.capped),
     };
   }, [globeList, feed, hidden, statsAt, span]);
-  const windowed = dots.map(({ sensor, points }) => ({
-    sensor,
-    points: hidden.has(sensor.id) ? [] : points.filter((p) => p.ms <= upTo && p.ms >= upTo - span),
-  }));
+  const windowed = useMemo(
+    () =>
+      dots.map(({ sensor, points }) => ({
+        sensor,
+        points: hidden.has(sensor.id)
+          ? []
+          : points.filter((p) => p.ms <= upTo && p.ms >= upTo - span),
+      })),
+    [dots, hidden, upTo, span],
+  );
 
   const slowSince = feed?.sensors.find((s) => s.error && s.pulledAt)?.pulledAt ?? null;
   const slow = feed?.sensors.some((s) => s.error) ?? false;

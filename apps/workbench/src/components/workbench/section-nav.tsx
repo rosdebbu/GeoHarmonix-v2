@@ -26,7 +26,7 @@ export function SectionNav({
       const main = target?.closest('main');
       if (target && main) {
         main.scrollTo({
-          top: Math.max(0, target.offsetTop - 44),
+          top: Math.max(0, target.offsetTop - 48),
           behavior: 'smooth',
         });
       } else {
@@ -39,7 +39,7 @@ export function SectionNav({
   return (
     <nav
       aria-label={t('label')}
-      className="border-line bg-glass tablet:-mx-3 tablet:px-3 sticky top-0 z-10 -mx-2.5 mb-2.5 flex items-center gap-1 overflow-x-auto border-b px-2.5 py-1.5 backdrop-blur-md"
+      className="border-line/80 bg-glass tablet:-mx-3 tablet:px-3 sticky top-0 z-20 -mx-2.5 mb-2.5 flex items-center gap-1.5 overflow-x-auto border-b px-2.5 py-2 backdrop-blur-md"
     >
       {sections.map((id) => {
         const isCurrent = active === id;
@@ -50,10 +50,18 @@ export function SectionNav({
             data-section={id}
             onClick={handleClick}
             aria-current={isCurrent ? 'location' : undefined}
-            className={`text-meta shrink-0 rounded-md px-2.5 py-1 font-medium whitespace-nowrap transition-colors ${
-              isCurrent ? 'bg-seg text-ink' : 'text-ink-subtle hover:bg-chip hover:text-ink'
+            className={`text-meta inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 font-medium whitespace-nowrap transition-all ${
+              isCurrent
+                ? 'border-line-strong/90 bg-seg/90 text-ink shadow-xs'
+                : 'border-transparent text-ink-subtle hover:border-line/70 hover:bg-chip/70 hover:text-ink'
             }`}
           >
+            {isCurrent && (
+              <span
+                aria-hidden="true"
+                className="bg-cyan size-1.5 rounded-full shadow-[0_0_6px_var(--cyan)]"
+              />
+            )}
             {t(id)}
           </a>
         );

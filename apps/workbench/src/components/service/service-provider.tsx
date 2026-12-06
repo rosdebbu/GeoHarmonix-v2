@@ -125,14 +125,12 @@ export function ServiceProvider({ children }: { children: React.ReactNode }) {
           reason_code: decision.reasonCode,
         }),
       });
-      let failed = false;
-      const drain = async (): Promise<FailureReason | null> => {
+      const drain = async (failed: boolean): Promise<FailureReason | null> => {
         const next = await events.next();
         if (next.done) return next.value ?? (failed ? 'unavailable' : null);
-        if (next.value.type === 'run_failed') failed = true;
-        return drain();
+        return drain(failed || next.value.type === 'run_failed');
       };
-      const outcome = await drain();
+      const outcome = await drain(false);
       await refresh();
       return outcome;
     },
