@@ -7,12 +7,15 @@ export function SectionHeading({
   title,
   subtitle,
   actions,
+  large = false,
 }: {
   id: string;
   icon: string;
   title: string;
   subtitle?: string;
   actions?: ReactNode;
+  /** A headline feature: bigger title. */
+  large?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -24,7 +27,10 @@ export function SectionHeading({
           {icon}
         </span>
         <div className="min-w-0">
-          <h2 id={id} className="text-display font-semibold">
+          <h2
+            id={id}
+            className={large ? 'text-4xl font-bold tracking-tight' : 'text-display font-semibold'}
+          >
             {title}
           </h2>
           {subtitle && <p className="text-body text-ink-muted mt-0.5 max-w-3xl">{subtitle}</p>}

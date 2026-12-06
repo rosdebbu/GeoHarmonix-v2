@@ -4,36 +4,37 @@ import type { ChangeEvent, MouseEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { pentadDates } from '@/lib/calendar/pentad';
-import type { RegionId } from '@/lib/calendar/types';
-import type { IndiaDistrict, SpotStateMeta } from '@/lib/workbench/fire-spots';
+import type { IndiaDistrict } from '@/lib/workbench/fire-spots';
 
 const MONTH_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
+/** One button in the place picker: an Indian state, or a country of the open region. */
+export type PickerItem = { slug: string; name: string; pressed: boolean };
+
 export function FireSpotsControls({
-  region,
-  unsupportedState,
-  supportedStates,
-  currentStateMeta,
+  pickerLabel,
+  pickerItems,
+  showFilters,
   stateDistricts,
   selectedDistrictId,
   selectedMonth,
   activePentads,
   selectedPentad,
-  onStateClick,
+  onPick,
   onDistrictChange,
   onMonthChange,
   onPentadChange,
 }: {
-  region: RegionId;
-  unsupportedState: boolean;
-  supportedStates: readonly SpotStateMeta[];
-  currentStateMeta: SpotStateMeta;
+  pickerLabel: string;
+  pickerItems: readonly PickerItem[];
+  /** Month, 5-day and district filters only apply where forecast data exists. */
+  showFilters: boolean;
   stateDistricts: readonly IndiaDistrict[];
   selectedDistrictId: string;
   selectedMonth: number;
   activePentads: readonly number[];
   selectedPentad: number | null;
-  onStateClick: (event: MouseEvent<HTMLButtonElement>) => void;
+  onPick: (event: MouseEvent<HTMLButtonElement>) => void;
   onDistrictChange: (event: ChangeEvent<HTMLSelectElement>) => void;
   onMonthChange: (event: ChangeEvent<HTMLSelectElement>) => void;
   onPentadChange: (event: ChangeEvent<HTMLSelectElement>) => void;
@@ -43,36 +44,32 @@ export function FireSpotsControls({
   const monthFmt = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
 
   return (
-    <header className="flex flex-wrap items-start justify-between gap-3">
-      <SectionHeading id="spots-title" icon="F" title={t('title')} subtitle={t('question')} />
+    <header className="flex flex-col gap-3">
+      <SectionHeading id="spots-title" icon="F" title={t('title')} subtitle={t('question')} large />
       <div className="flex flex-wrap items-center gap-2">
         <div
           role="group"
-          aria-label={t('statePicker')}
-          className="border-line-strong inline-flex gap-0.5 rounded-md border p-0.5"
+          aria-label={pickerLabel}
+          className="border-line-strong inline-flex flex-wrap gap-0.5 rounded-md border p-0.5"
         >
-          {supportedStates.map((st) => {
-            const pressed =
-              region === 'india' && !unsupportedState && currentStateMeta.slug === st.slug;
-            return (
-              <button
-                key={st.slug}
-                type="button"
-                data-slug={st.slug}
-                data-name={st.name}
-                aria-pressed={pressed}
-                onClick={onStateClick}
-                className={`text-meta h-6 rounded-sm px-2.5 font-medium ${
-                  pressed ? 'bg-seg text-ink' : 'text-ink-subtle hover:text-ink'
-                }`}
-              >
-                {st.name}
-              </button>
-            );
-          })}
+          {pickerItems.map((item) => (
+            <button
+              key={item.slug}
+              type="button"
+              data-slug={item.slug}
+              data-name={item.name}
+              aria-pressed={item.pressed}
+              onClick={onPick}
+              className={`text-meta h-6 rounded-sm px-2.5 font-medium ${
+                item.pressed ? 'bg-seg text-ink' : 'text-ink-subtle hover:text-ink'
+              }`}
+            >
+              {item.name}
+            </button>
+          ))}
         </div>
 
-        {stateDistricts.length > 0 && (
+        {showFilters && stateDistricts.length > 0 && (
           <label className="text-micro text-ink-muted inline-flex items-center gap-1.5">
             <span>{t('districtLabel')}</span>
             <select
@@ -91,23 +88,25 @@ export function FireSpotsControls({
           </label>
         )}
 
-        <label className="text-micro text-ink-muted inline-flex items-center gap-1.5">
-          <span>{t('monthLabel')}</span>
-          <select
-            aria-label={t('monthLabel')}
-            value={selectedMonth}
-            onChange={onMonthChange}
-            className="border-line-strong bg-panel text-meta text-ink rounded-md border px-2 py-1"
-          >
-            {MONTH_NUMBERS.map((m) => (
-              <option key={m} value={m}>
-                {monthFmt.format(new Date(Date.UTC(2023, m - 1, 1)))}
-              </option>
-            ))}
-          </select>
-        </label>
+        {showFilters && (
+          <label className="text-micro text-ink-muted inline-flex items-center gap-1.5">
+            <span>{t('monthLabel')}</span>
+            <select
+              aria-label={t('monthLabel')}
+              value={selectedMonth}
+              onChange={onMonthChange}
+              className="border-line-strong bg-panel text-meta text-ink rounded-md border px-2 py-1"
+            >
+              {MONTH_NUMBERS.map((m) => (
+                <option key={m} value={m}>
+                  {monthFmt.format(new Date(Date.UTC(2023, m - 1, 1)))}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
-        {activePentads.length > 0 && (
+        {showFilters && activePentads.length > 0 && (
           <label className="text-micro text-ink-muted inline-flex items-center gap-1.5">
             <span>{t('pentadLabel')}</span>
             <select

@@ -29,7 +29,10 @@ import {
 } from '@/lib/workbench/fire-spots';
 import { loadPlaces, type MapPlace } from '@/lib/workbench/map-search';
 import { FireSpotsCard } from './fire-spots-card';
-import { FireSpotsControls } from './fire-spots-controls';
+import { FireSpotsCoverageBar } from './fire-spots-coverage-bar';
+import { FireSpotsControls, type PickerItem } from './fire-spots-controls';
+import { FireSpotsNotBuilt } from './fire-spots-not-built';
+import { useRegionCountries } from './use-region-countries';
 import { FireSpotsMap, type PlottedLiveHit, type PlottedSpot } from './fire-spots-map';
 
 export function FireSpotsSection({
@@ -42,7 +45,9 @@ export function FireSpotsSection({
   onSwitchToState: (stateName: string) => void;
 }) {
   const t = useTranslations('Spots');
+  const regionNames = useTranslations('Header.regions');
   const locale = useLocale();
+  const { countryNames, activeCountry, pickCountry } = useRegionCountries(region, selectedPlace);
   const [catalog, setCatalog] = useState<SpotCalibrationCatalog | null>(null);
   const [stateData, setStateData] = useState<Record<string, StateSpotsDataset>>({});
   const [districtsCatalog, setDistrictsCatalog] = useState<IndiaDistrictsCatalog | null>(null);
@@ -266,6 +271,20 @@ export function FireSpotsSection({
   const toggleHistorical = useCallback(() => setShowHistorical((prev) => !prev), []);
   const toggleLive = useCallback(() => setShowLive((prev) => !prev), []);
 
+  // Outside India the picker lists the open region's own countries, never Indian states.
+  const activeSlug = currentStateMeta?.slug;
+  const pickerItems = useMemo<PickerItem[]>(
+    () =>
+      region === 'india'
+        ? supportedStates.map((st) => ({
+            slug: st.slug,
+            name: st.name,
+            pressed: !unsupportedState && activeSlug === st.slug,
+          }))
+        : countryNames.map((name) => ({ slug: name, name, pressed: name === activeCountry })),
+    [region, supportedStates, unsupportedState, activeSlug, countryNames, activeCountry],
+  );
+
   if (!catalog || !currentStateMeta) return null;
 
   const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
@@ -287,27 +306,26 @@ export function FireSpotsSection({
       data-testid="fire-spots"
     >
       <FireSpotsControls
-        region={region}
-        unsupportedState={unsupportedState}
-        supportedStates={supportedStates}
-        currentStateMeta={currentStateMeta}
+        pickerLabel={region === 'india' ? t('statePicker') : t('placePicker')}
+        pickerItems={pickerItems}
+        showFilters={region === 'india' && !unsupportedState}
         stateDistricts={stateDistricts}
         selectedDistrictId={selectedDistrictId}
         selectedMonth={selectedMonth}
         activePentads={activePentads}
         selectedPentad={selectedPentad}
-        onStateClick={handleStateClick}
+        onPick={region === 'india' ? handleStateClick : pickCountry}
         onDistrictChange={handleDistrictChange}
         onMonthChange={handleMonthChange}
         onPentadChange={handlePentadChange}
       />
 
-      {region !== 'india' || unsupportedState ? (
+      {region !== 'india' ? (
+        <FireSpotsNotBuilt place={activeCountry} region={regionNames(`${region}Long`)} />
+      ) : unsupportedState ? (
         <div className="border-line bg-panel flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
           <p className="text-meta text-ink-muted">
-            {unsupportedState
-              ? t('unavailablePlace', { name: selectedPlace!.name })
-              : t('unavailableRegion')}
+            {t('unavailablePlace', { name: selectedPlace!.name })}
           </p>
           <button
             type="button"
@@ -320,34 +338,13 @@ export function FireSpotsSection({
       ) : (
         <>
           {coverageSummary && (
-            <div className="border-line bg-panel text-micro text-ink-muted flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1.5 font-mono tabular-nums">
-              <span>
-                {coverageSummary.verifiedYears === coverageSummary.totalYears
-                  ? t('coverageComplete', {
-                      verified: coverageSummary.verifiedYears,
-                      total: coverageSummary.totalYears,
-                      min: catalog.year_min,
-                      max: catalog.year_max,
-                    })
-                  : coverageSummary.verifiedYears > 0
-                    ? t('coveragePartial', {
-                        verified: coverageSummary.verifiedYears,
-                        total: coverageSummary.totalYears,
-                        min: catalog.year_min,
-                        max: catalog.year_max,
-                      })
-                    : t('coverageNone', { min: catalog.year_min, max: catalog.year_max })}
-              </span>
-              <span>
-                {liveProximity.status === 'key_missing'
-                  ? t('liveHeaderMissingKey')
-                  : liveProximity.status === 'ok' && liveAgeMin !== null
-                    ? t('liveHeaderUpdated', { mins: liveAgeMin })
-                    : liveProximity.status === 'unavailable'
-                      ? t('liveHeaderUnavailable')
-                      : t('liveLoading')}
-              </span>
-            </div>
+            <FireSpotsCoverageBar
+              coverage={coverageSummary}
+              yearMin={catalog.year_min}
+              yearMax={catalog.year_max}
+              liveStatus={liveProximity.status}
+              liveAgeMin={liveAgeMin}
+            />
           )}
 
           {monthSummary && !monthSummary.reliable && (
@@ -389,7 +386,7 @@ export function FireSpotsSection({
           </p>
 
           {activeSpot && currentDataset && activeCalibration && (
-            <div className="grid gap-2.5 lg:grid-cols-2">
+            <div className="grid gap-2.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <FireSpotsMap
                 stateName={mapTitleName}
                 statePath={stateShape?.d ?? ''}

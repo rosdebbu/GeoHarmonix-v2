@@ -279,7 +279,7 @@ export function FireSpotsMap({
         </label>
       </div>
 
-      <div className="tablet:h-96 relative h-80 w-full">
+      <div className="tablet:h-[32rem] relative h-[26rem] w-full lg:h-[min(44rem,78vh)]">
         <NasaMap
           region="india"
           bases={SPOT_BASES}
