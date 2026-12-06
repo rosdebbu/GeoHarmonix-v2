@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon, ICON } from '@/components/ui/icon';
 import type { RegionId } from '@/lib/calendar/types';
@@ -11,6 +11,8 @@ export type RegionCardData = {
   coverage: string;
   measured: number[];
   lastEpoch: number;
+  growthRatio: number;
+  trendPct: number;
 };
 
 type RegionCardProps = {
@@ -22,20 +24,18 @@ type RegionCardProps = {
   onSelect: (region: RegionId) => void;
 };
 
-export function RegionCard({
-  region,
-  yearStart,
-  total,
-  highlighted,
-  onHover,
-  onSelect,
-}: RegionCardProps) {
+export function RegionCard({ region, total, highlighted, onHover, onSelect }: RegionCardProps) {
   const t = useTranslations('Globe');
-  const years = Array.from({ length: total }, (_, index) => yearStart + index);
 
   const handleSelect = useCallback(() => onSelect(region.id), [onSelect, region.id]);
   const handleEnter = useCallback(() => onHover(region.id), [onHover, region.id]);
   const handleLeave = useCallback(() => onHover(null), [onHover]);
+  const fillStyle = useMemo(
+    () => ({
+      width: `${Math.min(100, Math.round((region.measured.length / Math.max(1, total)) * 100))}%`,
+    }),
+    [region.measured.length, total],
+  );
 
   return (
     <button
@@ -45,33 +45,51 @@ export function RegionCard({
       onMouseLeave={handleLeave}
       onFocus={handleEnter}
       onBlur={handleLeave}
-      className={`grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 rounded-lg border px-3 py-2.5 text-left transition-colors ${
-        highlighted ? 'border-amber bg-raised' : 'border-line-strong bg-panel/85 hover:bg-raised'
+      className={`group flex flex-col gap-1.5 rounded-xl border px-3.5 py-2.5 text-left backdrop-blur-md transition-all duration-200 ${
+        highlighted
+          ? 'border-amber/90 bg-raised/90 -translate-y-0.5 shadow-[0_8px_28px_-10px_rgba(245,158,11,0.45)]'
+          : 'border-line/80 bg-panel/70 hover:border-line-strong hover:bg-raised/80 hover:-translate-y-0.5'
       }`}
     >
-      <span className="text-subhead font-semibold">{region.name}</span>
-      <Icon icon={ICON.arrow} size="sm" className="text-ink-muted" />
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`size-2 shrink-0 rounded-full transition-colors ${
+              highlighted ? 'bg-amber shadow-[0_0_8px_var(--amber)]' : 'bg-cyan/80'
+            }`}
+          />
+          <span className="text-subhead truncate font-semibold tracking-tight">{region.name}</span>
+        </span>
+        <Icon
+          icon={ICON.arrow}
+          size="sm"
+          className="text-ink-muted group-hover:text-ink shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+        />
+      </div>
 
-      <span className="text-label text-ink-subtle col-span-2 font-mono">{region.coverage}</span>
+      <span className="text-micro text-ink-subtle truncate font-mono">{region.coverage}</span>
 
-      <span aria-hidden="true" className="col-span-2 mt-1.5 flex gap-0.5">
-        {years.map((year) => {
-          const measured = region.measured.includes(year);
+      <div className="mt-0.5 flex items-center justify-between gap-2">
+        <span className="text-micro text-ink-muted font-mono">
+          {t('epochs', { count: region.measured.length, total })}
+        </span>
+        {region.growthRatio > 1 && (
+          <span className="text-micro border-raw/30 bg-raw/10 text-raw rounded-full border px-2 py-0.5 font-mono font-medium">
+            {region.growthRatio}
+            {'×'} raw
+          </span>
+        )}
+      </div>
 
-          return (
-            <span
-              key={year}
-              title={measured ? t('measured') : t('interpolated')}
-              className={`h-2 flex-1 rounded-xs ${
-                measured ? 'bg-ink' : 'border-line-strong border'
-              }`}
-            />
-          );
-        })}
-      </span>
-
-      <span className="text-meta text-ink-muted col-span-2">
-        {t('epochs', { count: region.measured.length, total })}
+      <span
+        aria-hidden="true"
+        className="bg-line/70 mt-0.5 block h-1 w-full overflow-hidden rounded-full"
+      >
+        <span
+          className={`block h-full rounded-full transition-colors ${highlighted ? 'bg-amber' : 'bg-cyan/80'}`}
+          style={fillStyle}
+        />
       </span>
     </button>
   );

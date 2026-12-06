@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useTheme } from '@/components/ui/theme-provider';
 import type { RegionId } from '@/lib/calendar/types';
 import { formatQueryBox } from '@/lib/workbench/query-box';
@@ -10,19 +11,28 @@ import { REGION_DEFS } from '@/lib/workbench/regions';
 import { usePageBoot } from '@/lib/use-page-boot';
 import { useLoading } from '@/components/ui/loading-provider';
 import { BOOT_STEPS, type GlobeHandle } from '@/lib/globe/types';
-import dynamic from 'next/dynamic';
 import type { GlobeLabel } from './globe-canvas';
+import { LandingHeader } from './landing-header';
+import { LandingPanel } from './landing-panel';
+import { RegionCard } from './region-card';
+
 const GlobeCanvas = dynamic(() => import('./globe-canvas').then((m) => m.GlobeCanvas), {
   ssr: false,
   loading: () => <div className="bg-canvas absolute inset-0" />,
 });
-import { LandingHeader } from './landing-header';
-import { LandingPanel } from './landing-panel';
 
 export type LandingRegion = {
   id: RegionId;
   measured: number[];
   lastEpoch: number;
+};
+
+export type RegionSparkline = {
+  years: number[];
+  raw: number[];
+  harmonized: number[];
+  rawGrowthPct: number;
+  trendPct: number;
 };
 
 type GlobeLandingProps = {
@@ -31,9 +41,17 @@ type GlobeLandingProps = {
   total: number;
   growth: Record<RegionId, number>;
   regions: LandingRegion[];
+  sparklines: Record<RegionId, RegionSparkline>;
 };
 
-export function GlobeLanding({ period, yearStart, total, growth, regions }: GlobeLandingProps) {
+export function GlobeLanding({
+  period,
+  yearStart,
+  total,
+  growth,
+  regions,
+  sparklines,
+}: GlobeLandingProps) {
   const t = useTranslations('Globe');
   const locale = useLocale();
   const regionNames = useTranslations('Header.regions');
@@ -66,10 +84,8 @@ export function GlobeLanding({ period, yearStart, total, growth, regions }: Glob
   );
 
   const handleToggle = useCallback(() => setCollapsed((value) => !value), []);
-
-  const handleExplore = useCallback(() => router.push('/workbench/mekong'), [router]);
-
-  const handleTour = useCallback(() => router.push('/workbench/mekong?tour=1'), [router]);
+  const handleExplore = useCallback(() => router.push('/workbench/india'), [router]);
+  const handleTour = useCallback(() => router.push('/workbench/india?tour=1'), [router]);
 
   const cards = useMemo(
     () =>
@@ -81,8 +97,10 @@ export function GlobeLanding({ period, yearStart, total, growth, regions }: Glob
         }),
         measured: region.measured,
         lastEpoch: region.lastEpoch,
+        growthRatio: growth[region.id],
+        trendPct: sparklines[region.id].trendPct,
       })),
-    [regions, regionNames, t, locale],
+    [regions, regionNames, t, locale, growth, sparklines],
   );
 
   const labels = useMemo<GlobeLabel[]>(
@@ -116,6 +134,7 @@ export function GlobeLanding({ period, yearStart, total, growth, regions }: Glob
         <LandingPanel
           regions={cards}
           growth={growth}
+          sparklines={sparklines}
           period={period}
           yearStart={yearStart}
           total={total}
@@ -127,14 +146,37 @@ export function GlobeLanding({ period, yearStart, total, growth, regions }: Glob
           onExplore={handleExplore}
           onTour={handleTour}
         />
+
+        {/* Desktop floating 4-region glass command dock */}
+        <section
+          aria-label={t('choose')}
+          className="pointer-events-none fixed inset-x-12 bottom-7 z-20 hidden flex-col gap-2 xl:flex"
+        >
+          <div className="flex items-center justify-between px-0.5">
+            <span className="text-micro text-ink-subtle font-mono tracking-widest uppercase">
+              {t('choose')}
+            </span>
+            <span className="text-micro text-ink-subtle font-mono">{t('drag')}</span>
+          </div>
+          <div className="pointer-events-auto grid grid-cols-4 gap-3">
+            {cards.map((region) => (
+              <RegionCard
+                key={region.id}
+                region={region}
+                yearStart={yearStart}
+                total={total}
+                highlighted={hovered === region.id}
+                onHover={setHovered}
+                onSelect={beginEnter}
+              />
+            ))}
+          </div>
+        </section>
       </main>
 
-      <span className="text-meta text-ink-subtle pointer-events-none fixed right-5 bottom-20 z-10 hidden font-mono xl:block">
-        {t('drag')}
-      </span>
-
-      <div className="border-line bg-panel/90 text-label text-ink-muted pointer-events-none fixed right-5 bottom-10 z-10 hidden items-center gap-2 rounded-md border px-2 py-1 xl:flex">
-        <svg width={26} height={10} viewBox="0 0 26 10" aria-hidden="true">
+      {/* Top-right floating satellite orbit telemetry pill */}
+      <div className="border-line/80 bg-panel/70 text-micro text-ink-muted pointer-events-none fixed top-20 right-12 z-10 hidden items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-md xl:flex">
+        <svg width={24} height={10} viewBox="0 0 26 10" aria-hidden="true">
           <line
             x1={1}
             y1={5}
@@ -145,13 +187,13 @@ export function GlobeLanding({ period, yearStart, total, growth, regions }: Glob
             strokeDasharray="3 3"
             opacity={0.7}
           />
-          <circle cx={18} cy={5} r={2.4} fill="currentColor" />
+          <circle cx={18} cy={5} r={2.4} fill="var(--amber)" />
         </svg>
         <b className="text-ink font-medium">{t('orbit')}</b>
-        <span className="text-ink-subtle uppercase">{t('illustration')}</span>
+        <span className="text-ink-subtle font-mono uppercase">{t('illustration')}</span>
       </div>
 
-      <span className="text-micro text-ink-subtle pointer-events-none fixed right-5 bottom-4 z-10 hidden font-mono xl:block">
+      <span className="text-micro text-ink-subtle/80 pointer-events-none fixed right-12 bottom-1.5 z-10 hidden font-mono xl:block">
         {t('credit')}
       </span>
     </div>

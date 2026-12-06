@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
-import { GlobeLanding } from '@/components/globe/globe-landing';
+import { GlobeLanding, type RegionSparkline } from '@/components/globe/globe-landing';
 import { loadCalendar } from '@/lib/calendar/load';
 import { REGION_IDS, type RegionId } from '@/lib/calendar/types';
 import { loadWorkbench } from '@/lib/workbench/series';
@@ -23,6 +23,38 @@ function buildGrowth(workbench: Awaited<ReturnType<typeof loadWorkbench>>) {
     amazon: growth('amazon'),
     india: growth('india'),
     maritime: growth('maritime'),
+  };
+}
+
+function buildSparklines(
+  workbench: Awaited<ReturnType<typeof loadWorkbench>>,
+): Record<RegionId, RegionSparkline> {
+  function one(region: RegionId): RegionSparkline {
+    const series = workbench.series[region];
+    const measuredSet = new Set(series.measured);
+    const years: number[] = [];
+    const raw: number[] = [];
+    const harmonized: number[] = [];
+    series.years.forEach((y, i) => {
+      if (!measuredSet.has(y)) return;
+      years.push(y);
+      raw.push(series.raw[i] ?? 0);
+      harmonized.push(series.harmonized[i] ?? 0);
+    });
+    return {
+      years,
+      raw,
+      harmonized,
+      rawGrowthPct: series.rawGrowthPct,
+      trendPct: series.trendPct,
+    };
+  }
+
+  return {
+    mekong: one('mekong'),
+    amazon: one('amazon'),
+    india: one('india'),
+    maritime: one('maritime'),
   };
 }
 
@@ -67,6 +99,7 @@ export default async function Home() {
 
   const growthData = buildGrowth(workbench);
   const regions = buildRegions(workbench);
+  const sparklines = buildSparklines(workbench);
 
   return (
     <Suspense fallback={fallback}>
@@ -76,6 +109,7 @@ export default async function Home() {
         total={dataset.period.end - dataset.period.start + 1}
         growth={growthData}
         regions={regions}
+        sparklines={sparklines}
       />
     </Suspense>
   );
