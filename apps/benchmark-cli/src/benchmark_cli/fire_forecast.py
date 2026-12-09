@@ -12,6 +12,7 @@ Raw and middle files live outside the repo (default ~/GeoHarmonixData).
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import sys
@@ -75,7 +76,7 @@ def build(region: str) -> None:
         doy = pd.to_datetime(df["acq_date"]).dt.dayofyear.to_numpy()
         ok = ci >= 0
         fire[yi, pentad(doy[ok]), ci[ok]] = 1
-        print(f"{year}: {n_all} rows, {len(df)} kept, {int(ok.sum())} on India land, "
+        print(f"{year}: {n_all} rows, {len(df)} kept, {int(ok.sum())} on land, "
               f"{int(fire[yi].sum())} burning cell-windows", flush=True)
     out = table_path(region)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -152,5 +153,52 @@ def evaluate(region: str) -> None:
         print("\n".join(calib_table(y, ph)))
 
 
+SCALE = 200  # chances are stored as whole numbers of 0.5% (0..200), so 1 byte per hexagon-window
+PUBLIC = Path(__file__).resolve().parents[4] / "apps" / "workbench" / "public" / "forecast"
+
+
+def score_card(fire: np.ndarray) -> list[dict]:
+    """The held-out score card the app shows next to the map, one row per test year."""
+    rows = []
+    for yi, year in enumerate(YEARS):
+        if year not in TEST_YEARS:
+            continue
+        y = fire[yi].ravel().astype(np.float32)
+        p = history_baseline(fire, yi).ravel()
+        s = season_only(fire, yi).ravel()
+        bands = []
+        for lo, hi in BANDS:
+            sel = (p >= lo) & (p < hi)
+            if sel.sum():
+                bands.append({"lo": lo, "hi": min(hi, 1.0), "n": int(sel.sum()),
+                              "said": round(float(p[sel].mean()), 4), "burned": round(float(y[sel].mean()), 4)})
+        rows.append({"year": year, "skill": round(1 - brier(y, p) / brier(y, s), 3),
+                     "pr_auc": round(pr_auc(y, p), 3), "random": round(float(y.mean()), 3), "bands": bands})
+    return rows
+
+
+def export(region: str) -> None:
+    """Write apps/workbench/public/forecast/<region>/: cells, one file per 5-day window, meta."""
+    z = np.load(table_path(region))
+    fire, centres = z["fire"], z["centres"]
+    last = len(YEARS) - 1
+    out = PUBLIC / region
+    out.mkdir(parents=True, exist_ok=True)
+    packed = np.concatenate([np.round(centres[:, 0] * 1e4), np.round(centres[:, 1] * 1e4)]).astype("<i4")
+    (out / "cells.bin.gz").write_bytes(gzip.compress(packed.tobytes(), 9, mtime=0))
+    outlook = history_baseline(fire, last + 1)  # next year, from all 14 years
+    said = history_baseline(fire, last)  # what we would have said for the last year
+    q = lambda p: np.clip(np.round(p * SCALE), 0, SCALE).astype(np.uint8)  # noqa: E731
+    for w in range(PENTADS):
+        blob = np.concatenate([q(outlook[w]), q(said[w]), fire[last, w]]).tobytes()
+        (out / f"w{w:02d}.bin.gz").write_bytes(gzip.compress(blob, 9, mtime=0))
+    meta = {"region": region, "cells": int(fire.shape[2]), "windows": PENTADS, "scale": SCALE,
+            "years": [YEARS[0], YEARS[-1]], "replayYear": YEARS[-1], "edgeKm": 3.23,
+            "model": "history", "scoreCard": score_card(fire)}
+    (out / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))
+    size = sum(f.stat().st_size for f in out.iterdir())
+    print(f"{region}: {fire.shape[2]} cells, {size / 1e6:.1f} MB in {out}")
+
+
 if __name__ == "__main__":
-    {"build": build, "eval": evaluate}[sys.argv[1]](sys.argv[2])
+    {"build": build, "eval": evaluate, "export": export}[sys.argv[1]](sys.argv[2])
