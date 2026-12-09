@@ -28,12 +28,17 @@ export function ConclusionStrip({
       data-testid="conclusion-strip"
     >
       <span className="text-micro text-ink-subtle inline-flex items-center gap-1.5 font-mono tracking-widest uppercase">
-        <span aria-hidden="true" className="bg-cyan size-1.5 rounded-full shadow-[0_0_6px_var(--cyan)]" />
+        <span
+          aria-hidden="true"
+          className="bg-cyan size-1.5 rounded-full shadow-[0_0_6px_var(--cyan)]"
+        />
         {t('label')}
       </span>
 
       <span className="border-raw/30 bg-raw/10 text-micro text-raw inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono font-medium">
-        Raw {series.growthWindow[0]}{'–'}{series.growthWindow[1]}: {rawPct}
+        Raw {series.growthWindow[0]}
+        {'–'}
+        {series.growthWindow[1]}: {rawPct}
       </span>
 
       <span className="border-cyan/30 bg-cyan/10 text-micro text-cyan inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono font-medium">

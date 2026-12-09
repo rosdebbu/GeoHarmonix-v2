@@ -12,6 +12,10 @@ import {
   type MouseEvent,
 } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Text } from '@astryxdesign/core/Text';
 import { ICON, Icon } from '@/components/ui/icon';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { formatEpochRange } from '@/lib/workbench/format';
@@ -290,18 +294,21 @@ export function PlacesSection({
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-meta text-ink-subtle font-mono">
-          {place
-            ? place.kind === 'state'
-              ? `${place.parent} › ${place.name}`
-              : place.name
-            : regionLabel}
-        </span>
+        <Badge
+          label={
+            place
+              ? place.kind === 'state'
+                ? `${place.parent} › ${place.name}`
+                : place.name
+              : regionLabel
+          }
+        />
+        <Badge label={windowLabel} />
         {place && (
           <button
             type="button"
             onClick={handleClear}
-            className="border-line text-micro text-ink-muted hover:text-ink rounded-sm border px-1.5 py-0.5"
+            className="border-line-strong text-micro text-ink-muted hover:bg-chip hover:text-ink rounded-full border px-2.5 py-0.5 transition-colors"
           >
             {t('clearPlace')}
           </button>
@@ -309,26 +316,86 @@ export function PlacesSection({
       </div>
 
       <p
-        className="text-display text-ink max-w-4xl leading-snug font-semibold"
+        className="text-display text-ink max-w-4xl leading-snug font-semibold tracking-tight"
         data-testid="places-headline"
       >
         {headlineText}
       </p>
 
-      <div className="grid gap-2.5 lg:grid-cols-2">
-        <PlacesMap
-          region={region}
-          year={year}
-          states={mapStates}
-          selectedId={place?.id ?? null}
-          onSelect={choose}
-        />
-        <PlacesList
-          ranked={ranked}
-          selectedId={place?.id ?? null}
-          showCountry={!countryFilter}
-          onSelect={choose}
-        />
+      {/* Astryx 3-KPI headline summary strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Card padding={3} className="border-line/80 bg-panel flex flex-col gap-1 rounded-xl border">
+          <Text type="supporting" size="2xs" color="secondary">
+            {place ? 'Focused place' : 'Top hotspot state'}
+          </Text>
+          <Heading level={4} weight="semibold">
+            {place ? place.name : (allRanked[0]?.place.name ?? '—')}
+          </Heading>
+          <Text type="supporting" size="2xs" color="secondary">
+            {place
+              ? place.kind === 'state'
+                ? place.parent
+                : regionLabel
+              : (allRanked[0]?.place.parent ?? regionLabel)}
+          </Text>
+        </Card>
+
+        <Card padding={3} className="border-line/80 bg-panel flex flex-col gap-1 rounded-xl border">
+          <Text type="supporting" size="2xs" color="secondary">
+            Counted detections {'·'} {year}
+          </Text>
+          <Heading level={3} weight="semibold">
+            {fmt(
+              place
+                ? placeCounts(place, year)[1]
+                : allRanked.reduce((sum, item) => sum + item.counted, 0),
+            )}
+          </Heading>
+          <Text type="supporting" size="2xs" color="secondary">
+            {windowLabel}
+          </Text>
+        </Card>
+
+        <Card padding={3} className="border-line/80 bg-panel flex flex-col gap-1 rounded-xl border">
+          <Text type="supporting" size="2xs" color="secondary">
+            Peak measured year
+          </Text>
+          <Heading level={3} weight="semibold">
+            {(() => {
+              const peak = yearRows.reduce<(typeof yearRows)[number] | null>(
+                (best, r) => (!best || r.counted > best.counted ? r : best),
+                null,
+              );
+              return peak ? `${peak.year} (${fmt(peak.counted)})` : '—';
+            })()}
+          </Heading>
+          <Text type="supporting" size="2xs" color="secondary">
+            {t('yearsActive', {
+              active: yearRows.filter((r) => r.counted > 0).length,
+              total: yearRows.length,
+            })}
+          </Text>
+        </Card>
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <PlacesMap
+            region={region}
+            year={year}
+            states={mapStates}
+            selectedId={place?.id ?? null}
+            onSelect={choose}
+          />
+        </div>
+        <div className="lg:col-span-5">
+          <PlacesList
+            ranked={ranked}
+            selectedId={place?.id ?? null}
+            showCountry={!countryFilter}
+            onSelect={choose}
+          />
+        </div>
       </div>
 
       <YearSquares rows={yearRows} year={year} onYear={onYear} />

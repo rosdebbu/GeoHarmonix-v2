@@ -337,7 +337,10 @@ export function MapPane({
             aria-hidden="true"
             className="fc-epoch-fade pointer-events-none absolute inset-y-0 left-0 z-10"
           />
-          <div className="fc-epoch-scroll flex items-center gap-1 overflow-x-auto" onScroll={handleScroll}>
+          <div
+            className="fc-epoch-scroll flex items-center gap-1 overflow-x-auto"
+            onScroll={handleScroll}
+          >
             {epochs.map((epoch) => {
               const pressed = epoch.year === year;
 
@@ -352,7 +355,7 @@ export function MapPane({
                   className={`text-micro shrink-0 rounded-md border px-2 py-1 font-mono transition-colors ${
                     pressed
                       ? 'border-amber/70 bg-amber/15 text-ink font-semibold'
-                      : 'border-transparent text-ink-subtle hover:border-line hover:bg-chip hover:text-ink'
+                      : 'text-ink-subtle hover:border-line hover:bg-chip hover:text-ink border-transparent'
                   }`}
                 >
                   {epoch.year}
@@ -410,7 +413,7 @@ export function MapPane({
             />
           )}
 
-          <div className="pointer-events-none absolute top-2.5 right-14 left-2.5 flex flex-wrap gap-1.5 wide:right-88">
+          <div className="wide:right-88 pointer-events-none absolute top-2.5 right-14 left-2.5 flex flex-wrap gap-1.5">
             {layers.power && details && (
               <span className="border-line/75 bg-panel/75 text-micro text-ink-muted inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono backdrop-blur-md">
                 {t('colourPower')}

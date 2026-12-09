@@ -53,7 +53,7 @@ export function SectionNav({
             className={`text-meta inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 font-medium whitespace-nowrap transition-all ${
               isCurrent
                 ? 'border-line-strong/90 bg-seg/90 text-ink shadow-xs'
-                : 'border-transparent text-ink-subtle hover:border-line/70 hover:bg-chip/70 hover:text-ink'
+                : 'text-ink-subtle hover:border-line/70 hover:bg-chip/70 hover:text-ink border-transparent'
             }`}
           >
             {isCurrent && (

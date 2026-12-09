@@ -11,10 +11,15 @@
     "lint": "oxlint --max-warnings=0 ."
   },
   "dependencies": {
+    "@astryxdesign/cli": "^0.7.19",
+    "@astryxdesign/core": "^0.7.19",
+    "@astryxdesign/theme-neutral": "^0.7.19",
     "@next/swc-wasm-nodejs": "^16.4.6",
+    "@stylexjs/stylex": "^0.19.2",
     "@swc/core": "^1.16.22",
     "@tanstack/react-query": "^5.105.3",
     "lucide-react": "1.66.0",
+    "maplibre-gl": "^6.21.0",
     "next": "16.5.0",
     "next-intl": "4.14.9",
     "next-themes": "0.4.6",

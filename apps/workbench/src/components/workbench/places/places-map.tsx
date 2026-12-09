@@ -1,26 +1,40 @@
 'use client';
 
-import { useCallback, type MouseEvent } from 'react';
+import { useCallback, useMemo, useState, type MouseEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Badge } from '@astryxdesign/core/Badge';
+import { Card } from '@astryxdesign/core/Card';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Text } from '@astryxdesign/core/Text';
 import { MAP_DATA } from '@/lib/workbench/map-data';
 import type { MapPlace } from '@/lib/workbench/map-search';
 import { placeCounts, shadeLevel } from '@/lib/workbench/places';
 import type { RegionId } from '@/lib/calendar/types';
 
-const SHADE_FILL: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: 'var(--raised)',
-  1: 'var(--amber)',
-  2: 'var(--amber)',
-  3: 'var(--fire)',
-  4: 'var(--raw)',
+// Astryx calibrated sequential thermal scale (tokens-data) - crisp on dark & light modes
+export const HEAT_FILL: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: 'var(--color-data-gray-5)',
+  1: 'var(--color-data-orange-5)',
+  2: 'var(--color-data-orange-4)',
+  3: 'var(--color-data-orange-3)',
+  4: 'var(--color-data-categorical-red)',
 };
 
-const SHADE_OPACITY: Record<0 | 1 | 2 | 3 | 4, number> = {
-  0: 0.7,
-  1: 0.35,
-  2: 0.65,
-  3: 0.85,
+const HEAT_OPACITY: Record<0 | 1 | 2 | 3 | 4, number> = {
+  0: 0.48,
+  1: 0.78,
+  2: 0.88,
+  3: 0.94,
   4: 1,
+};
+
+const LEGEND_STEPS: readonly (0 | 1 | 2 | 3 | 4)[] = [0, 1, 2, 3, 4];
+const LEGEND_SWATCH: Record<0 | 1 | 2 | 3 | 4, { backgroundColor: string; opacity: number }> = {
+  0: { backgroundColor: HEAT_FILL[0], opacity: 0.65 },
+  1: { backgroundColor: HEAT_FILL[1], opacity: 0.85 },
+  2: { backgroundColor: HEAT_FILL[2], opacity: 0.92 },
+  3: { backgroundColor: HEAT_FILL[3], opacity: 0.96 },
+  4: { backgroundColor: HEAT_FILL[4], opacity: 1 },
 };
 
 export function PlacesMap({
@@ -38,11 +52,30 @@ export function PlacesMap({
 }) {
   const t = useTranslations('Places');
   const locale = useLocale();
-  const fmt = (n: number) => new Intl.NumberFormat(locale).format(n);
+  const fmt = useCallback((n: number) => new Intl.NumberFormat(locale).format(n), [locale]);
   const mapRegion = MAP_DATA.regions[region];
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  const counts = states.map((state) => placeCounts(state, year)[1]);
-  const max = Math.max(...counts, 1);
+  const { max, totalCount } = useMemo(() => {
+    let m = 1;
+    let sum = 0;
+    for (const s of states) {
+      const c = placeCounts(s, year)[1];
+      if (c > m) m = c;
+      sum += c;
+    }
+    return { max: m, totalCount: sum };
+  }, [states, year]);
+
+  const activeHover = useMemo(() => {
+    const id = hoveredId ?? selectedId;
+    if (!id) return null;
+    const found = states.find((s) => s.id === id);
+    if (!found) return null;
+    const count = placeCounts(found, year)[1];
+    const share = totalCount > 0 ? Math.round((count / totalCount) * 100) : 0;
+    return { place: found, count, share };
+  }, [hoveredId, selectedId, states, year, totalCount]);
 
   const handleStateClick = useCallback(
     (event: MouseEvent<SVGPathElement>) => {
@@ -53,62 +86,114 @@ export function PlacesMap({
     [states, onSelect],
   );
 
+  const handleStateEnter = useCallback((event: MouseEvent<SVGPathElement>) => {
+    setHoveredId(event.currentTarget.dataset.placeId ?? null);
+  }, []);
+
+  const handleStateLeave = useCallback(() => setHoveredId(null), []);
+
   return (
-    <div className="border-line bg-panel flex flex-col gap-2 rounded-lg border p-3">
+    <Card padding={4} className="border-line/80 bg-panel flex flex-col gap-3 rounded-xl border">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-meta text-ink-muted font-medium">{t('mapHint')}</span>
-        <span className="text-micro text-ink-subtle flex items-center gap-1.5 font-mono">
-          <span>{t('less')}</span>
-          <span className="bg-raised border-line inline-block size-2.5 rounded-xs border" />
-          <span className="bg-amber/40 inline-block size-2.5 rounded-xs" />
-          <span className="bg-fire inline-block size-2.5 rounded-xs" />
-          <span className="bg-raw inline-block size-2.5 rounded-xs" />
-          <span>{t('more')}</span>
-        </span>
+        <div className="flex items-center gap-2">
+          <Heading level={4} weight="semibold">
+            {t('mapHint')}
+          </Heading>
+          <Badge label={String(year)} />
+        </div>
+
+        <div className="flex items-center gap-2 font-mono">
+          <Text type="supporting" size="2xs" color="secondary">
+            {t('less')}
+          </Text>
+          <div className="border-line/70 bg-canvas/80 flex items-center gap-0.5 rounded-full border p-0.5">
+            {LEGEND_STEPS.map((lvl) => (
+              <span
+                key={lvl}
+                aria-hidden="true"
+                className="h-2 w-4 first:rounded-l-full last:rounded-r-full"
+                style={LEGEND_SWATCH[lvl]}
+              />
+            ))}
+          </div>
+          <Text type="supporting" size="2xs" color="secondary">
+            {t('more')}
+          </Text>
+        </div>
       </div>
-      <div className="border-line bg-canvas overflow-hidden rounded-md border">
+
+      <div className="border-line/80 bg-canvas relative overflow-hidden rounded-lg border">
         <svg
           viewBox={`0 0 ${MAP_DATA.width} ${MAP_DATA.height}`}
           role="img"
           aria-label={t('mapAria', { year })}
-          className="block max-h-80 w-full"
+          className="block h-80 w-full sm:h-96"
         >
           <path
+            d={mapRegion.graticule}
+            fill="none"
+            stroke="var(--map-grat)"
+            strokeWidth={0.7}
+            pointerEvents="none"
+          />
+          <path
             d={mapRegion.landPath}
-            fill="var(--raised)"
+            fill="var(--map-land)"
             stroke="var(--line)"
-            strokeWidth={0.6}
+            strokeWidth={0.7}
           />
           {states.map((state) => {
             if (!state.d) return null;
             const counted = placeCounts(state, year)[1];
             const level = shadeLevel(counted, max);
-            const active = state.id === selectedId;
+            const isSelected = state.id === selectedId;
+            const isHover = state.id === hoveredId;
             return (
               <path
                 key={state.id}
                 d={state.d}
-                fill={SHADE_FILL[level]}
-                fillOpacity={SHADE_OPACITY[level]}
-                stroke={active ? 'var(--cyan)' : 'var(--bg)'}
-                strokeWidth={active ? 2 : 0.6}
+                fill={HEAT_FILL[level]}
+                fillOpacity={isHover ? 1 : HEAT_OPACITY[level]}
+                stroke={isSelected ? 'var(--cyan)' : isHover ? 'var(--text)' : 'var(--bg)'}
+                strokeWidth={isSelected ? 2.2 : isHover ? 1.4 : 0.65}
                 data-place-id={state.id}
                 onClick={handleStateClick}
-                className="cursor-pointer transition-opacity hover:opacity-90"
-              >
-                <title>{`${state.name} (${state.parent}): ${fmt(counted)}`}</title>
-              </path>
+                onMouseEnter={handleStateEnter}
+                onMouseLeave={handleStateLeave}
+                className="cursor-pointer transition-all duration-150"
+              />
             );
           })}
           <path
             d={mapRegion.borders}
             fill="none"
             stroke="var(--line-strong)"
-            strokeWidth={0.7}
+            strokeWidth={0.8}
             pointerEvents="none"
           />
         </svg>
+
+        {/* Live floating glass readout for hovered or selected state */}
+        <div className="pointer-events-none absolute right-3 bottom-3 left-3 flex items-end justify-between gap-2">
+          {activeHover ? (
+            <div className="border-line-strong/80 bg-panel/85 flex items-center gap-3 rounded-lg border px-3 py-2 shadow-lg backdrop-blur-md">
+              <div className="flex flex-col">
+                <span className="text-meta text-ink font-semibold">{activeHover.place.name}</span>
+                <span className="text-micro text-ink-subtle font-mono">
+                  {activeHover.place.parent} {'·'} {activeHover.share}% of region
+                </span>
+              </div>
+              <span className="text-subhead text-ink font-mono font-semibold tabular-nums">
+                {fmt(activeHover.count)}
+              </span>
+            </div>
+          ) : (
+            <span className="border-line/70 bg-panel/75 text-micro text-ink-subtle rounded-full border px-2.5 py-1 font-mono backdrop-blur-md">
+              Hover or click any state to inspect
+            </span>
+          )}
+        </div>
       </div>
-    </div>
+    </Card>
   );
 }
