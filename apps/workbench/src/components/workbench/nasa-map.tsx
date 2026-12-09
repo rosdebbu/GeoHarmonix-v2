@@ -16,12 +16,14 @@ import {
   latAt,
   lonAt,
   maxZoomForBase,
+  nearestCell,
   SATELLITE_NAME,
   TILE,
   worldX,
   worldY,
   type CanvasHit,
   type MapBaseId,
+  type MapCells,
   type MapOutline,
 } from '@/lib/workbench/tile-sources';
 import type { RegionId } from '@/lib/calendar/types';
@@ -64,6 +66,12 @@ type Props = {
   bases?: readonly MapBaseId[];
   /** Geographic `[lon, lat]` rings drawn on the canvas under the dots. */
   outlines?: readonly MapOutline[];
+  /** A layer of coloured forecast hexagons under the outlines and dots. */
+  cells?: MapCells;
+  /** The cell under the pointer (index into `cells`), or null. */
+  onCellHover?: (index: number | null, at?: { x: number; y: number }) => void;
+  /** The cell under a click, or null for a click on empty map. */
+  onCellPick?: (index: number | null) => void;
   /** Where the layer box and zoom buttons sit; 'right' leaves the left side to the host. */
   dock?: 'left' | 'right';
   /** Fill the parent box instead of the live panel's fixed height. */
@@ -87,6 +95,9 @@ export function NasaMap({
   defaultBase = 'noaa20',
   bases = DEFAULT_NASA_BASES,
   outlines,
+  cells,
+  onCellHover,
+  onCellPick,
   dock = 'left',
   fill = false,
   children,
@@ -257,8 +268,19 @@ export function NasaMap({
       hex,
       selected,
       outlines,
+      cells,
     });
-  }, [points, from, to, view, size, hex, selected, outlines, themeTick]);
+  }, [points, from, to, view, size, hex, selected, outlines, cells, themeTick]);
+
+  const cellAt = (mx: number, my: number) =>
+    cells
+      ? nearestCell(
+          cells,
+          lonAt(worldX(view.lon, view.z) + mx - size.w / 2, view.z),
+          latAt(worldY(view.lat, view.z) + my - size.h / 2, view.z),
+          0.04,
+        )
+      : -1;
 
   const onPointerDown = (event: React.PointerEvent) => {
     drag.current = { x: event.clientX, y: event.clientY, moved: false };
@@ -288,13 +310,22 @@ export function NasaMap({
       if (d < 10 && (!best || d < best.d)) best = { index: h.index, d };
     }
     onHover(best ? best.index : null, { x: mx, y: my });
+    if (onCellHover) {
+      const cell = cellAt(mx, my);
+      onCellHover(cell >= 0 ? cell : null, { x: mx, y: my });
+    }
   };
   const onPointerUp = (event: React.PointerEvent) => {
     const wasClick = drag.current && !drag.current.moved;
     drag.current = null;
-    if (!wasClick || !onPick) return;
+    if (!wasClick) return;
     const rect = box.current!.getBoundingClientRect();
     const [mx, my] = [event.clientX - rect.left, event.clientY - rect.top];
+    if (onCellPick) {
+      const cell = cellAt(mx, my);
+      onCellPick(cell >= 0 ? cell : null);
+    }
+    if (!onPick) return;
     let best: { index: number; d: number } | null = null;
     for (const h of shown.current) {
       const d = Math.hypot(h.x - mx, h.y - my);

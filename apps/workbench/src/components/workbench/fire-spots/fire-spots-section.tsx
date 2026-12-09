@@ -12,7 +12,6 @@ import { useLocale, useTranslations } from 'next-intl';
 import { ICON, Icon } from '@/components/ui/icon';
 import { pentadDates } from '@/lib/calendar/pentad';
 import type { RegionId } from '@/lib/calendar/types';
-import type { Feed } from '@/lib/nasa-feed';
 import {
   getSpotDatesForWindow,
   loadIndiaDistricts,
@@ -20,7 +19,6 @@ import {
   loadStateSpots,
   pentadsInMonthSpots,
   resolveSpotCalibration,
-  summarizeLiveProximity,
   summarizeMonthCoverage,
   type FireSpot,
   type IndiaDistrictsCatalog,
@@ -31,9 +29,14 @@ import { loadPlaces, type MapPlace } from '@/lib/workbench/map-search';
 import { FireSpotsCard } from './fire-spots-card';
 import { FireSpotsCoverageBar } from './fire-spots-coverage-bar';
 import { FireSpotsControls, type PickerItem } from './fire-spots-controls';
+import { SectionHeading } from '@/components/ui/section-heading';
+import { FORECAST_REGIONS } from '@/lib/workbench/forecast-grid';
 import { FireSpotsNotBuilt } from './fire-spots-not-built';
+import { ForecastMapView } from './forecast-map-view';
+import { ForecastViewToggle } from './forecast-view-toggle';
+import { useLiveSpotHits } from './use-live-spot-hits';
 import { useRegionCountries } from './use-region-countries';
-import { FireSpotsMap, type PlottedLiveHit, type PlottedSpot } from './fire-spots-map';
+import { FireSpotsMap, type PlottedSpot } from './fire-spots-map';
 
 export function FireSpotsSection({
   region,
@@ -52,15 +55,13 @@ export function FireSpotsSection({
   const [stateData, setStateData] = useState<Record<string, StateSpotsDataset>>({});
   const [districtsCatalog, setDistrictsCatalog] = useState<IndiaDistrictsCatalog | null>(null);
   const [indiaPlaces, setIndiaPlaces] = useState<MapPlace[] | null>(null);
-  const [feed, setFeed] = useState<Feed | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
-
   const [activeStateSlug, setActiveStateSlug] = useState<string>('punjab');
   const [selectedDistrictId, setSelectedDistrictId] = useState<string>('');
   const [selectedMonth, setSelectedMonth] = useState<number>(11);
   const [selectedPentad, setSelectedPentad] = useState<number | null>(null);
   const [pickedSpotId, setPickedSpotId] = useState<string | null>(null);
   const [spotFlySeq, setSpotFlySeq] = useState(0);
+  const [viewMode, setViewMode] = useState<'regional' | 'spots'>('spots');
   const [showHistorical, setShowHistorical] = useState(true);
   const [showLive, setShowLive] = useState(true);
 
@@ -79,25 +80,6 @@ export function FireSpotsSection({
       live = false;
     };
   }, []);
-
-  useEffect(() => {
-    if (region !== 'india') return;
-    let live = true;
-    void fetch('/api/nasa-feed?region=india')
-      .then((res) => (res.ok ? (res.json() as Promise<Feed>) : null))
-      .then((json) => {
-        if (live && json) {
-          setFeed(json);
-          setNowMs(Date.now());
-        }
-      })
-      .catch(() => undefined);
-    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, [region]);
 
   const supportedStates = useMemo(() => catalog?.states ?? [], [catalog]);
 
@@ -197,22 +179,7 @@ export function FireSpotsSection({
     ? summarizeMonthCoverage(currentDataset, selectedMonth)
     : null;
 
-  const liveProximity = useMemo(() => {
-    const lat = activeSpot?.lat ?? 30.0;
-    const lon = activeSpot?.lon ?? 75.5;
-    return summarizeLiveProximity(feed, lat, lon, 5, 72, nowMs);
-  }, [feed, activeSpot, nowMs]);
-
-  const livePoints = useMemo<PlottedLiveHit[]>(() => {
-    if (!showLive || !liveProximity.recentInWindow.length) return [];
-    return liveProximity.recentInWindow.slice(0, 600).map((hit) => ({
-      sensorId: hit.sensorId,
-      lat: hit.lat,
-      lon: hit.lon,
-      at: hit.at,
-      frp: hit.frp,
-    }));
-  }, [showLive, liveProximity.recentInWindow]);
+  const { liveProximity, livePoints, liveAgeMin } = useLiveSpotHits(region, activeSpot, showLive);
 
   const handleStateClick = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
@@ -285,6 +252,42 @@ export function FireSpotsSection({
     [region, supportedStates, unsupportedState, activeSlug, countryNames, activeCountry],
   );
 
+  const handleModeRegional = useCallback(() => setViewMode('regional'), []);
+  const handleModeSpots = useCallback(() => setViewMode('spots'), []);
+
+  if (region !== 'india' || viewMode === 'regional') {
+    const regionLabel = regionNames(`${region}Long`);
+    return (
+      <section
+        aria-labelledby="spots-title"
+        className="mt-6 flex flex-col gap-3"
+        data-testid="fire-spots"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <SectionHeading
+            id="spots-title"
+            icon="F"
+            title={t('title')}
+            subtitle={t('question')}
+            large
+          />
+          {region === 'india' && (
+            <ForecastViewToggle
+              active="forecast"
+              onForecast={handleModeRegional}
+              onSpots={handleModeSpots}
+            />
+          )}
+        </div>
+        {FORECAST_REGIONS.includes(region) ? (
+          <ForecastMapView region={region} regionLabel={regionLabel} />
+        ) : (
+          <FireSpotsNotBuilt place={regionLabel} region={regionLabel} />
+        )}
+      </section>
+    );
+  }
+
   if (!catalog || !currentStateMeta) return null;
 
   const monthLabel = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
@@ -295,16 +298,20 @@ export function FireSpotsSection({
   const mapTitleName = selectedDistrict
     ? `${selectedDistrict.name}, ${currentStateMeta.name}`
     : currentStateMeta.name;
-  const liveAgeMin = liveProximity.pulledAt
-    ? Math.max(0, Math.round((nowMs - Date.parse(liveProximity.pulledAt)) / 60_000))
-    : null;
-
   return (
     <section
       aria-labelledby="spots-title"
       className="mt-6 flex flex-col gap-3"
       data-testid="fire-spots"
     >
+      <div>
+        <ForecastViewToggle
+          active="spots"
+          onForecast={handleModeRegional}
+          onSpots={handleModeSpots}
+        />
+      </div>
+
       <FireSpotsControls
         pickerLabel={region === 'india' ? t('statePicker') : t('placePicker')}
         pickerItems={pickerItems}
@@ -320,9 +327,7 @@ export function FireSpotsSection({
         onPentadChange={handlePentadChange}
       />
 
-      {region !== 'india' ? (
-        <FireSpotsNotBuilt place={activeCountry} region={regionNames(`${region}Long`)} />
-      ) : unsupportedState ? (
+      {unsupportedState ? (
         <div className="border-line bg-panel flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
           <p className="text-meta text-ink-muted">
             {t('unavailablePlace', { name: selectedPlace!.name })}

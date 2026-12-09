@@ -231,6 +231,71 @@ export function spotSquareRing(lat: number, lon: number, gridDeg = 0.01): [numbe
 
 export type CanvasHit = { x: number; y: number; index: number };
 
+/** A layer of equal hexagons, one per forecast cell, coloured by `palette[level]`. */
+export type MapCells = {
+  lat: ArrayLike<number>;
+  lon: ArrayLike<number>;
+  /** Index into `palette` for each cell; CELL_HIDDEN leaves the cell undrawn. */
+  level: ArrayLike<number>;
+  palette: readonly string[];
+  /** Hexagon edge length in km at the equator (H3 level 6 = 3.23). */
+  edgeKm: number;
+};
+
+export const CELL_HIDDEN = 255;
+
+/** The nearest drawn cell to a point, within `maxDeg` degrees, or -1. */
+export function nearestCell(cells: MapCells, lon: number, lat: number, maxDeg: number): number {
+  const k = Math.cos(rad(lat));
+  let best = -1;
+  let bestD = maxDeg * maxDeg;
+  for (let i = 0; i < cells.level.length; i += 1) {
+    if (cells.level[i] === CELL_HIDDEN) continue;
+    const dy = cells.lat[i]! - lat;
+    const dx = (cells.lon[i]! - lon) * k;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+function drawCells(
+  context: CanvasRenderingContext2D,
+  cells: MapCells,
+  size: { w: number; h: number },
+  view: { lon: number; lat: number; z: number },
+) {
+  const cx = worldX(view.lon, view.z);
+  const cy = worldY(view.lat, view.z);
+  const mEquator = 40_075_016.686 / (TILE * 2 ** view.z); // metres per pixel at the equator
+  const edgeEquator = (cells.edgeKm * 1000) / mEquator;
+  context.globalAlpha = 0.6;
+  cells.palette.forEach((color, level) => {
+    context.beginPath();
+    for (let i = 0; i < cells.level.length; i += 1) {
+      if (cells.level[i] !== level) continue;
+      const x = size.w / 2 + worldX(cells.lon[i]!, view.z) - cx;
+      const y = size.h / 2 + worldY(cells.lat[i]!, view.z) - cy;
+      const edge = Math.max(1.1, (edgeEquator / Math.cos(rad(cells.lat[i]!))) * 0.98);
+      if (x < -edge || y < -edge || x > size.w + edge || y > size.h + edge) continue;
+      for (let k = 0; k < 6; k += 1) {
+        const angle = rad(30 + 60 * k);
+        context[k === 0 ? 'moveTo' : 'lineTo'](
+          x + edge * Math.cos(angle),
+          y + edge * Math.sin(angle),
+        );
+      }
+      context.closePath();
+    }
+    context.fillStyle = color;
+    context.fill();
+  });
+  context.globalAlpha = 1;
+}
+
 const readCssToken = (name: string) =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -245,6 +310,7 @@ export function drawMapOverlay({
   hex,
   selected,
   outlines,
+  cells,
 }: {
   context: CanvasRenderingContext2D;
   size: { w: number; h: number };
@@ -255,11 +321,14 @@ export function drawMapOverlay({
   hex?: { on: boolean; maxRes: number };
   selected: number | null;
   outlines?: readonly MapOutline[];
+  cells?: MapCells;
 }): CanvasHit[] {
   const colors = AGE_TOKENS.map((age) => readCssToken(age.token));
   const outlineColor = readCssToken('--bg');
   const cx = worldX(view.lon, view.z);
   const cy = worldY(view.lat, view.z);
+
+  if (cells) drawCells(context, cells, size, view);
 
   if (outlines && outlines.length > 0) {
     for (const item of outlines) {
