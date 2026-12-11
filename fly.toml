@@ -1,0 +1,18 @@
+# Fly.io deploy config for the GeoHarmonix workbench (Next.js app in apps/workbench).
+# The Dockerfile builds from the repo root, so the build context stays at the root.
+primary_region = "sin"
+
+[build]
+  dockerfile = "apps/workbench/Dockerfile"
+
+[http_service]
+  internal_port = 5900
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1
