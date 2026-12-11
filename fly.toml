@@ -1,18 +1,22 @@
-# Fly.io deploy config for the GeoHarmonix workbench (Next.js app in apps/workbench).
-# The Dockerfile builds from the repo root, so the build context stays at the root.
-primary_region = "sin"
+# fly.toml app configuration file generated for geoharmonix-v2 on 2026-12-11T15:02:16Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'geoharmonix-v2'
+primary_region = 'sin'
 
 [build]
-  dockerfile = "apps/workbench/Dockerfile"
+  dockerfile = 'apps/workbench/Dockerfile'
 
 [http_service]
   internal_port = 5900
   force_https = true
-  auto_stop_machines = "stop"
+  auto_stop_machines = 'stop'
   auto_start_machines = true
   min_machines_running = 0
 
 [[vm]]
-  memory = "512mb"
-  cpu_kind = "shared"
+  memory = '512mb'
+  cpu_kind = 'shared'
   cpus = 1
